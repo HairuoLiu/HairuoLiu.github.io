@@ -78,7 +78,12 @@ textarea.body:focus{background:#fcfdff}
 .del{background:var(--del-bg);color:var(--del);border-radius:3px;padding:1px 2px;text-decoration:line-through;text-decoration-color:#f87171}
 .ins{background:var(--add-bg);color:var(--add);border-radius:3px;padding:1px 2px;font-weight:600}
 .summary{padding:14px 18px;border-top:1px solid var(--line);background:#fcfcfd}
-.summary-head{font-size:11px;font-weight:600;color:var(--muted);margin-bottom:9px;letter-spacing:.02em}
+.summary-head{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.02em;display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.summary-head::before{content:'▸';font-size:10px;display:inline-block;transition:transform .15s}
+.summary.open .summary-head::before{transform:rotate(90deg)}
+.summary-meta{margin-left:auto;font-weight:400;color:var(--muted)}
+.summary-body{display:none;margin-top:9px}
+.summary.open .summary-body{display:block}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{font-size:12px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 9px;color:#374151}
 .chip b{color:var(--del);font-weight:600}
@@ -190,11 +195,13 @@ footer{margin-top:18px;font-size:11px;color:#9ca3af;text-align:center}
       <div id="stats" class="stats"></div>
     </div>
     <div id="diffTable" class="diff-table"><span class="empty" style="display:block;padding:18px">粘贴英文后显示逐句对比</span></div>
-    <div class="summary">
-      <div class="summary-head">变化清单 · 词语 / 短语 / 句型</div>
-      <div id="chips" class="chips"><span class="empty">暂无</span></div>
-      <div id="reasons" class="reasons"></div>
-      <div id="verdict" class="verdict"></div>
+    <div class="summary" id="summaryBox">
+      <div class="summary-head" id="summaryToggle" role="button" tabindex="0" aria-expanded="false" aria-controls="summaryBody">变化清单 · 词语 / 短语 / 句型<span class="summary-meta" id="summaryMeta">点击展开</span></div>
+      <div class="summary-body" id="summaryBody">
+        <div id="chips" class="chips"><span class="empty">暂无</span></div>
+        <div id="reasons" class="reasons"></div>
+        <div id="verdict" class="verdict"></div>
+      </div>
     </div>
   </section>
 
@@ -765,7 +772,7 @@ stay put~西语说 quedarse quieto，回译可能变成 stay still，语气略�
   function resetDiff(){
     el.diff.innerHTML='<span class="empty" style="display:block;padding:18px">粘贴英文后显示逐句对比</span>';
     el.chips.innerHTML='<span class="empty">暂无</span>';
-    el.reasons.innerHTML='';el.verdict.innerHTML='';el.stats.textContent='';
+    el.reasons.innerHTML='';el.verdict.innerHTML='';el.stats.textContent='';$('summaryMeta').textContent='点击展开';
     el.rewrite.value='';el.rows.innerHTML='<span class="empty">等待翻译…</span>';el.tips.innerHTML='';
     lastOrig='';lastBack='';
     renderDetection(currentVersions(),{});
@@ -795,6 +802,7 @@ stay put~西语说 quedarse quieto，回译可能变成 stay still，语气略�
     parts.forEach(p=>{p.old=p.old.join(' ');p.now=p.now.join(' ');p.es=esByA.get(p.aIdx)||'';});
     el.stats.textContent='原文 '+totalA+' 词 · 回译 '+totalB+' 词 · 相似度 '+
       Math.round(100*matched/Math.max(1,Math.max(totalA,totalB)))+'% · 改动 '+parts.length+' 处';
+    $('summaryMeta').textContent=(parts.length?('改动 '+parts.length+' 处 · '):'')+'点击展开';
     const cut=s=>s.length>70?s.slice(0,70)+'…':s;
     el.chips.innerHTML=parts.slice(0,24).map(p=>'<span class="chip">'+(p.old?'<b>'+esc(p.old)+'</b>':'∅')+
       (p.now?' → <em>'+esc(p.now)+'</em>':' → ∅')+'</span>').join('')+
@@ -863,6 +871,16 @@ stay put~西语说 quedarse quieto，回译可能变成 stay still，语气略�
     document.querySelectorAll('[data-src]').forEach(x=>x.classList.toggle('active',x===b));
     refreshRewrite();
   }));
+  const toggleSummary=()=>{
+    const box=$('summaryBox'),open=box.classList.toggle('open');
+    $('summaryToggle').setAttribute('aria-expanded',String(open));
+    const label=el.stats.textContent.match(/改动\s+\d+\s+处/)?.[0]||'';
+    $('summaryMeta').textContent=(label?label+' · ':'')+(open?'点击收起':'点击展开');
+  };
+  $('summaryToggle').addEventListener('click',toggleSummary);
+  $('summaryToggle').addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSummary();}
+  });
   el.input.addEventListener('input',()=>{counts();clearTimeout(timer);timer=setTimeout(run,900);});
   el.input.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();clearTimeout(timer);run();}
